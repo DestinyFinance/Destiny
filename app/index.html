@@ -1656,18 +1656,21 @@ function renderMonthsBar(){
     window._isCreatingMonth = true;
     if (profileIncomplete) { activeView = 'profile'; renderProfileView(); applyView(); window._isCreatingMonth=false; return; }
     // Verifica se pode criar novo mês (se trial acabou e não pagou, bloqueia)
-    const canCreate = await checkTrialAccess(window.currentUser || {uid: 'anon', email: ''});
+    const realUser = currentUser || auth.currentUser;
+    const canCreate = realUser ? await checkTrialAccess(realUser) : false;
     if(!canCreate && window._isCreatingMonth){
       window._isCreatingMonth=false;
-      activeView='plans'; applyView();
+      if (typeof showPaymentLockV87 === 'function') { document.getElementById('appRoot').style.display='none'; showPaymentLockV87(realUser, window.__destinySub); }
+      else { activeView='month'; applyView(); alert('Pagamento pendente. Renove para criar um novo mês.'); }
       return;
     }
-    if (!input.value) { hint.textContent = 'Escolha um mês antes de adicionar.'; return; }
+    if (!input.value) { hint.textContent = 'Escolha um mês antes de adicionar.'; window._isCreatingMonth=false; return; }
     const ym = input.value;
     if (data.months[ym]) {
       currentMonth = ym;
       activeView = 'month';
       renderAll();
+      window._isCreatingMonth=false;
       return;
     }
 
@@ -3376,6 +3379,7 @@ checkTrialAccess = checkPaymentAccessV87;
 
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
+  window.currentUser = user;
   if (user) {
     const allowed = await checkPaymentAccessV87(user);
     if (!allowed) {
